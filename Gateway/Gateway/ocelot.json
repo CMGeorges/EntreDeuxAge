@@ -7,9 +7,7 @@
       "ServiceName": "users-service",
       "UpstreamPathTemplate": "/api/Users/{everything}",
       "UpstreamHttpMethod": [ "GET", "POST", "PUT", "DELETE", "PATCH" ],
-      "LoadBalancerOptions": {
-        "Type": "RoundRobin"
-      }
+      "LoadBalancerOptions": { "Type": "RoundRobin" }
     },
     {
       "DownstreamPathTemplate": "/api/Messages/{everything}",
@@ -18,9 +16,7 @@
       "ServiceName": "messages-service",
       "UpstreamPathTemplate": "/api/Messages/{everything}",
       "UpstreamHttpMethod": [ "GET", "POST", "PUT", "DELETE", "PATCH" ],
-      "LoadBalancerOptions": {
-        "Type": "RoundRobin"
-      }
+      "LoadBalancerOptions": { "Type": "RoundRobin" }
     },
     {
       "DownstreamPathTemplate": "/api/Events/{everything}",
@@ -29,9 +25,7 @@
       "ServiceName": "events-service",
       "UpstreamPathTemplate": "/api/Events/{everything}",
       "UpstreamHttpMethod": [ "GET", "POST", "PUT", "DELETE", "PATCH" ],
-      "LoadBalancerOptions": {
-        "Type": "RoundRobin"
-      }
+      "LoadBalancerOptions": { "Type": "RoundRobin" }
     },
     {
       "DownstreamPathTemplate": "/api/Medias/{everything}",
@@ -40,9 +34,34 @@
       "ServiceName": "medias-service",
       "UpstreamPathTemplate": "/api/Medias/{everything}",
       "UpstreamHttpMethod": [ "GET", "POST", "PUT", "DELETE", "PATCH" ],
-      "LoadBalancerOptions": {
-        "Type": "RoundRobin"
-      }
+      "LoadBalancerOptions": { "Type": "RoundRobin" }
+    },
+    {
+      "DownstreamPathTemplate": "/api/Children/{everything}",
+      "DownstreamScheme": "http",
+      "UseServiceDiscovery": true,
+      "ServiceName": "children-service",
+      "UpstreamPathTemplate": "/api/Children/{everything}",
+      "UpstreamHttpMethod": [ "GET", "POST", "PUT", "DELETE", "PATCH" ],
+      "LoadBalancerOptions": { "Type": "RoundRobin" }
+    },
+    {
+      "DownstreamPathTemplate": "/api/CaregiverProfiles/{everything}",
+      "DownstreamScheme": "http",
+      "UseServiceDiscovery": true,
+      "ServiceName": "caregivers-service",
+      "UpstreamPathTemplate": "/api/CaregiverProfiles/{everything}",
+      "UpstreamHttpMethod": [ "GET", "POST", "PUT", "DELETE", "PATCH" ],
+      "LoadBalancerOptions": { "Type": "RoundRobin" }
+    },
+    {
+      "DownstreamPathTemplate": "/api/Bookings/{everything}",
+      "DownstreamScheme": "http",
+      "UseServiceDiscovery": true,
+      "ServiceName": "bookings-service",
+      "UpstreamPathTemplate": "/api/Bookings/{everything}",
+      "UpstreamHttpMethod": [ "GET", "POST", "PUT", "DELETE", "PATCH" ],
+      "LoadBalancerOptions": { "Type": "RoundRobin" }
     }
   ],
   "GlobalConfiguration": {

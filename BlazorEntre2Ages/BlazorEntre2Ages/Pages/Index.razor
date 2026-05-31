@@ -1,114 +1,97 @@
-﻿@page "/index"
+@page "/index"
 @using System.Security.Claims
 @using BlazorEntre2Ages.Models
-@using BlazorEntre2Ages.Models.Holidays
-@using Newtonsoft.Json
-@using System.Globalization
 @inject NavigationManager NavigationManager
 @inject ILocalStorageService LocalStorageService
-@inject IAuthorizationService AuthorizationService
-@inject DialogService DialogService
-@inject HttpClient Client
 
-<h1>Bienvenue sur la plateforme Entre2Ages</h1>
+<div class="container-fluid">
+    @if (_isUserAuthenticated)
+    {
+        <div class="row mb-4">
+            <div class="col-12">
+                <h2>Bonjour, <strong>@_userName</strong></h2>
+                <p class="text-muted">Bienvenue sur Garderie 24h — Garde d'enfants sécurisée, 24 heures sur 24, 7 jours sur 7.</p>
+            </div>
+        </div>
 
-@if (_isUserAuthenticated)
-{
-    <h3><b>
-        Bienvenue 
-        @if (_user.Identity != null)
-        {
-            @_user.Identity.Name
-        }
-    </b> </h3>
-    <br />
-}
-else
-{
-    <h3><b>Veuillez vous connecter pour profiter de la plateforme</b></h3>
-}
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <div class="card border-primary h-100">
+                    <div class="card-body text-center">
+                        <h4 class="card-title">Trouver un gardien</h4>
+                        <p class="card-text">Trouvez un gardien certifié près de chez vous, disponible selon votre horaire de travail.</p>
+                        <a href="trouver-gardien" class="btn btn-primary">Chercher</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card border-success h-100">
+                    <div class="card-body text-center">
+                        <h4 class="card-title">Mes enfants</h4>
+                        <p class="card-text">Gérez les profils de vos enfants : allergies, besoins médicaux, contacts d'urgence.</p>
+                        <a href="mes-enfants" class="btn btn-success">Voir les profils</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card border-info h-100">
+                    <div class="card-body text-center">
+                        <h4 class="card-title">Mes réservations</h4>
+                        <p class="card-text">Consultez vos gardes en cours, à venir et passées.</p>
+                        <a href="mes-reservations" class="btn btn-info">Voir</a>
+                    </div>
+                </div>
+            </div>
+        </div>
 
-<div class="row">
-    <div class="col-xl-6">
-        <p>
-            <h3>Liste des événements spéciaux</h3>
-        </p>
-        <RadzenScheduler @ref="@Scheduler" style="height: 768px;" TItem="Appointment" Data="@Appointments" StartProperty="Start" EndProperty="End"
-                          TextProperty="Subject" SelectedIndex="2"
-                          SlotSelect="@OnSlotSelect" AppointmentSelect="@OnAppointmentSelect" AppointmentRender="@OnAppointmentRender">
-            <RadzenDayView/>
-            <RadzenWeekView/>
-            <RadzenMonthView/>
-        </RadzenScheduler>
-    </div>
-    <div class="col-xl-6">
-        <img src="img/dessin 1.jpg" alt="dessin 1"/>
-    </div>
+        <div class="row mt-3">
+            <div class="col-12">
+                <div class="alert alert-light border">
+                    <h5>Services disponibles</h5>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <strong>Garde à domicile</strong>
+                            <p class="small">Le gardien vient chez vous, selon votre horaire.</p>
+                        </div>
+                        <div class="col-md-4">
+                            <strong>Transport + garde pont</strong>
+                            <p class="small">Garde à domicile jusqu'à l'ouverture de la garderie, puis transport.</p>
+                        </div>
+                        <div class="col-md-4">
+                            <strong>Garde de nuit</strong>
+                            <p class="small">Pour les infirmiers, médecins, travailleurs de nuit.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row justify-content-center mt-5">
+            <div class="col-md-8 text-center">
+                <h1 class="display-4 mb-3">Garderie 24h</h1>
+                <p class="lead">Garde d'enfants sécurisée et professionnelle, disponible 24h/24 pour les parents aux horaires variables.</p>
+                <hr />
+                <p>Infirmières, travailleurs de construction, médecins, soudeurs — nous avons un gardien pour vous.</p>
+                <a href="/" class="btn btn-primary btn-lg mr-2">Se connecter</a>
+                <a href="/signup" class="btn btn-outline-primary btn-lg">S'inscrire</a>
+            </div>
+        </div>
+    }
 </div>
 
 @code {
     [CascadingParameter]
     private Task<AuthenticationState> AuthenticationStateTask { get; set; }
-    ClaimsPrincipal _user;
-    public RadzenScheduler<Appointment> Scheduler;
-    
-    Dictionary<DateTime, string> _events = new Dictionary<DateTime, string>();
 
-    public IList<Appointment> Appointments;
-    bool _isUserAuthenticated;
+    private bool _isUserAuthenticated;
+    private string _userName;
 
     protected override async Task OnInitializedAsync()
     {
-        Appointments = await GetHolidays();
-        _user = (await AuthenticationStateTask).User;
-
-        if (_user.Identity.IsAuthenticated)
-            _isUserAuthenticated = true;
-    }
-
-    async Task OnSlotSelect(SchedulerSlotSelectEventArgs args)
-    {
-        Appointment data = await DialogService.OpenAsync<AddAppointmentPage>("Add Appointment",
-            new Dictionary<string, object> { { "Start", args.Start }, { "End", args.End } });
-
-        if (data != null)
-        {
-            Appointments.Add(data);
-            await Scheduler.Reload();
-        }
-    }
-
-    async Task OnAppointmentSelect(SchedulerAppointmentSelectEventArgs<Appointment> args)
-    {
-        await DialogService.OpenAsync<EditAppointmentPage>("Edit Appointment", 
-            new Dictionary<string, object> { { "Appointment", args.Data } });
-
-        await Scheduler.Reload();
-    }
-
-    void OnAppointmentRender(SchedulerAppointmentRenderEventArgs<Appointment> args)
-    {
-        args.Attributes["style"] = "background: #a58bbb";
-    }
-
-    public async Task<List<Appointment>> GetHolidays()
-    {
-        var requestMessage = new HttpRequestMessage()
-        {
-            Method = HttpMethod.Get,
-            RequestUri = new Uri("https://canada-holidays.ca/api/v1/holidays")
-        };
-        var response = await Client.SendAsync(requestMessage);
-        var result = await response.Content.ReadAsStringAsync();
-        Dictionary<string, IList<Holiday>> dictionary =
-            JsonConvert.DeserializeObject<Dictionary<string, IList<Holiday>>>(result);
-        var listHolidays = dictionary["holidays"];
-        var filtered = listHolidays.Where(h => h.Provinces.Any(p => p.Id.Equals("QC")));
-        return filtered.Select(h => new Appointment()
-        {
-            End = DateTime.ParseExact(h.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture),
-            Start = DateTime.ParseExact(h.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture),
-            Subject = h.NameFr
-        }).ToList();
+        var user = (await AuthenticationStateTask).User;
+        _isUserAuthenticated = user.Identity?.IsAuthenticated ?? false;
+        _userName = user.Identity?.Name ?? string.Empty;
     }
 }

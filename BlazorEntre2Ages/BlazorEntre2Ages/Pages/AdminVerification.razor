@@ -1,0 +1,91 @@
+@page "/admin-verification"
+@using BlazorEntre2Ages.Models
+@inject HttpClient Http
+
+<h3>Vérification des gardiens (Administrateur)</h3>
+
+<div class="alert alert-info small">
+    Cette page permet aux administrateurs de vérifier les antécédents judiciaires et les certifications des gardiens soumis.
+    Un gardien doit être approuvé avant d'être visible aux parents.
+</div>
+
+@if (_chargement)
+{
+    <p>Chargement...</p>
+}
+else if (!_profils.Any())
+{
+    <div class="alert alert-success">Aucun profil en attente de vérification.</div>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Gardien</th>
+                <th>Ville</th>
+                <th>Certifications</th>
+                <th>Taux/h</th>
+                <th>Statut</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var p in _profils)
+            {
+                <tr>
+                    <td>@p.CaregiverName</td>
+                    <td>@p.CaregiverCity</td>
+                    <td>
+                        @if (p.RcpCertified) { <span class="badge badge-info mr-1">RCR</span> }
+                        @if (p.FirstAidCertified) { <span class="badge badge-info mr-1">1ers soins</span> }
+                        @if (p.ChildcareCertified) { <span class="badge badge-info">Garde</span> }
+                    </td>
+                    <td>@p.HourlyRate.ToString("C")</td>
+                    <td><span class="badge @(BadgeClass(p.BackgroundCheckStatus))">@p.StatusBadge</span></td>
+                    <td>
+                        <button class="btn btn-success btn-sm mr-1" @onclick="() => Approuver(p.Id)">Approuver</button>
+                        <button class="btn btn-warning btn-sm mr-1" @onclick="() => MettreEnRevision(p.Id)">En révision</button>
+                        <button class="btn btn-danger btn-sm" @onclick="() => Rejeter(p.Id)">Rejeter</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<CaregiverProfile> _profils = new();
+    private bool _chargement = true;
+
+    protected override async Task OnInitializedAsync() => await ChargerProfils();
+
+    private async Task ChargerProfils()
+    {
+        _chargement = true;
+        try
+        {
+            _profils = await Http.GetFromJsonAsync<List<CaregiverProfile>>("api/CaregiverProfiles") ?? new();
+        }
+        catch { _profils = new(); }
+        _chargement = false;
+    }
+
+    private async Task Approuver(Guid id) => await Verifier(id, VerificationStatus.Approved);
+    private async Task MettreEnRevision(Guid id) => await Verifier(id, VerificationStatus.InReview);
+    private async Task Rejeter(Guid id) => await Verifier(id, VerificationStatus.Rejected);
+
+    private async Task Verifier(Guid id, VerificationStatus statut)
+    {
+        await Http.PutAsJsonAsync($"api/CaregiverProfiles/{id}/verify", statut);
+        await ChargerProfils();
+    }
+
+    private static string BadgeClass(VerificationStatus s) => s switch
+    {
+        VerificationStatus.Approved => "badge-success",
+        VerificationStatus.InReview => "badge-info",
+        VerificationStatus.Rejected => "badge-danger",
+        _ => "badge-warning"
+    };
+}

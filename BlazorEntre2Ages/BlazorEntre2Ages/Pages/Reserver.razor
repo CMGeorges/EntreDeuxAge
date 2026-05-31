@@ -1,0 +1,165 @@
+@page "/reserver/{CaregiverId:guid}"
+@using BlazorEntre2Ages.Models
+@using System.Security.Claims
+@inject HttpClient Http
+@inject NavigationManager NavigationManager
+
+<h3>Réserver une garde</h3>
+
+@if (_chargement)
+{
+    <p>Chargement...</p>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card mb-3">
+                <div class="card-body">
+                    <h5>Gardien sélectionné</h5>
+                    @if (_gardien != null)
+                    {
+                        <p><strong>@_gardien.CaregiverName</strong> — @_gardien.CaregiverCity</p>
+                        <p class="text-muted small">@_gardien.Bio</p>
+                        <p><strong>Taux:</strong> @_gardien.HourlyRate.ToString("C")/h</p>
+                    }
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <h5>Détails de la réservation</h5>
+                    <EditForm Model="_booking" OnValidSubmit="ConfirmerReservation">
+                        <div class="row">
+                            <div class="col-md-6 mb-2">
+                                <label>Enfant</label>
+                                <select class="form-control" @bind="_booking.ChildId">
+                                    <option value="">-- Sélectionnez --</option>
+                                    @foreach (var e in _enfants)
+                                    {
+                                        <option value="@e.Id">@e.FirstName @e.LastName (@e.AgeDisplay)</option>
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-2">
+                                <label>Type de service</label>
+                                <select class="form-control" @bind="_booking.ServiceType">
+                                    <option value="@BookingServiceType.HomeCare">Garde à domicile</option>
+                                    <option value="@BookingServiceType.TransportToSchool">Transport à la garderie</option>
+                                    <option value="@BookingServiceType.BridgeCare">Garde pont (avant garderie)</option>
+                                    <option value="@BookingServiceType.NightCare">Garde de nuit</option>
+                                    <option value="@BookingServiceType.FullDay">Journée complète</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-2">
+                                <label>Début</label>
+                                <InputDate Type="InputDateType.DateTimeLocal" class="form-control" @bind-Value="_booking.StartTime" />
+                            </div>
+                            <div class="col-md-6 mb-2">
+                                <label>Fin</label>
+                                <InputDate Type="InputDateType.DateTimeLocal" class="form-control" @bind-Value="_booking.EndTime" />
+                            </div>
+                            <div class="col-12 mb-2">
+                                <label>Adresse (si garde à domicile)</label>
+                                <InputText class="form-control" @bind-Value="_booking.PickupAddress"
+                                    placeholder="Votre adresse complète" />
+                            </div>
+                            <div class="col-12 mb-2">
+                                <label>Notes pour le gardien</label>
+                                <InputTextArea class="form-control" @bind-Value="_booking.ParentNotes" rows="3"
+                                    placeholder="Informations importantes: routine, besoins, préférences..." />
+                            </div>
+                            <div class="col-12 mb-2">
+                                <label>
+                                    <InputCheckbox @bind-Value="_booking.IsEmergencyBooking" />
+                                    Réservation d'urgence (frais supplémentaires peuvent s'appliquer)
+                                </label>
+                            </div>
+                        </div>
+
+                        @if (_dureeHeures > 0 && _gardien != null)
+                        {
+                            <div class="alert alert-light border mt-2">
+                                <strong>Durée estimée:</strong> @_dureeHeures.ToString("F1") h
+                                &nbsp;&nbsp;<strong>Montant estimé:</strong> @((_dureeHeures * (double)_gardien.HourlyRate).ToString("C"))
+                                @if (_booking.IsEmergencyBooking) { <span class="text-warning"> + frais d'urgence</span> }
+                            </div>
+                        }
+
+                        <button type="submit" class="btn btn-primary">Confirmer la réservation</button>
+                        <a href="/trouver-gardien" class="btn btn-outline-secondary ml-2">Annuler</a>
+
+                        @if (_message != null)
+                        {
+                            <div class="alert alert-success mt-2">@_message</div>
+                        }
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h6>Rappel légal Québec</h6>
+                    <ul class="small">
+                        <li>Tout gardien doit avoir une vérification d'antécédents valide</li>
+                        <li>Les gardiens certifiés affichent un badge "Vérifié"</li>
+                        <li>Conservez votre confirmation de réservation</li>
+                        <li>En cas d'urgence: composez le 911</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid CaregiverId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationStateTask { get; set; }
+
+    private CaregiverProfile _gardien;
+    private List<Child> _enfants = new();
+    private Booking _booking = new() { StartTime = DateTime.Now.AddHours(1), EndTime = DateTime.Now.AddHours(5) };
+    private bool _chargement = true;
+    private string _message;
+    private Guid _parentId;
+
+    private double _dureeHeures => (_booking.EndTime - _booking.StartTime).TotalHours;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthenticationStateTask).User;
+        if (Guid.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id))
+            _parentId = id;
+
+        _chargement = true;
+        try
+        {
+            _gardien = await Http.GetFromJsonAsync<CaregiverProfile>($"api/CaregiverProfiles/{CaregiverId}");
+            _enfants = await Http.GetFromJsonAsync<List<Child>>($"api/Children/parent/{_parentId}") ?? new();
+        }
+        catch { }
+        _booking.CaregiverId = CaregiverId;
+        _booking.ParentId = _parentId;
+        _chargement = false;
+    }
+
+    private async Task ConfirmerReservation()
+    {
+        if (_gardien != null)
+        {
+            var duree = (_booking.EndTime - _booking.StartTime).TotalHours;
+            _booking.TotalAmount = (decimal)duree * _gardien.HourlyRate;
+            if (_booking.IsEmergencyBooking) _booking.TotalAmount *= 1.25m;
+        }
+
+        var response = await Http.PostAsJsonAsync("api/Bookings", _booking);
+        if (response.IsSuccessStatusCode)
+        {
+            _message = "Réservation envoyée! Le gardien recevra votre demande.";
+            await Task.Delay(2000);
+            NavigationManager.NavigateTo("/mes-reservations");
+        }
+    }
+}

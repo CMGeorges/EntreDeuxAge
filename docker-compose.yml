@@ -1,5 +1,6 @@
 version: '3.8'
 services:
+  # ─── Bases de données existantes ───────────────────────────────────────────
   users:
     image: postgres:alpine
     restart: always
@@ -10,8 +11,9 @@ services:
     volumes:
       - ./users:/var/lib/postgresql/data
     networks:
-      - entre2ages
+      - garderie24h
     container_name: users
+
   messages:
     image: mongo
     ports:
@@ -20,8 +22,9 @@ services:
       - ./messages:/data/db
     restart: always
     networks:
-      - entre2ages
+      - garderie24h
     container_name: mongo
+
   events:
     image: postgres:alpine
     ports:
@@ -32,8 +35,9 @@ services:
       - ./events:/var/lib/postgresql/data
     restart: always
     networks:
-      - entre2ages
+      - garderie24h
     container_name: events
+
   medias:
     image: postgres:alpine
     restart: always
@@ -44,15 +48,64 @@ services:
     volumes:
       - ./medias:/var/lib/postgresql/data
     networks:
-      - entre2ages
+      - garderie24h
     container_name: medias
+
+  # ─── Nouvelles bases de données ────────────────────────────────────────────
+  children:
+    image: postgres:alpine
+    restart: always
+    env_file:
+      - children.env
+    ports:
+      - 5434:5432
+    volumes:
+      - ./children:/var/lib/postgresql/data
+    networks:
+      - garderie24h
+    container_name: children
+
+  caregivers:
+    image: postgres:alpine
+    restart: always
+    env_file:
+      - caregivers.env
+    ports:
+      - 5435:5432
+    volumes:
+      - ./caregivers:/var/lib/postgresql/data
+    networks:
+      - garderie24h
+    container_name: caregivers
+
+  bookings:
+    image: postgres:alpine
+    restart: always
+    env_file:
+      - bookings.env
+    ports:
+      - 5436:5432
+    volumes:
+      - ./bookings:/var/lib/postgresql/data
+    networks:
+      - garderie24h
+    container_name: bookings
+
+  # ─── Infrastructure ─────────────────────────────────────────────────────────
   rabbitmq:
     image: rabbitmq:3-management
     restart: always
     networks:
-      - entre2ages
+      - garderie24h
     container_name: rabbitmq
 
+  consul:
+    image: consul
+    networks:
+      - garderie24h
+    container_name: consul
+
+  # ─── Microservices existants ────────────────────────────────────────────────
   events-service:
     build:
       dockerfile: EventMicroservice.API/Dockerfile
@@ -70,7 +123,7 @@ services:
     volumes:
       - ./Certificates:/app/Infrastructure/Certificate/
     networks:
-      - entre2ages
+      - garderie24h
 
   users-service:
     build:
@@ -82,7 +135,7 @@ services:
     restart: always
     container_name: users-service
     networks:
-      - entre2ages
+      - garderie24h
     links:
       - users
     environment:
@@ -101,7 +154,7 @@ services:
     restart: always
     container_name: messages-service
     networks:
-      - entre2ages
+      - garderie24h
     links:
       - messages
     environment:
@@ -120,7 +173,7 @@ services:
     restart: always
     container_name: medias-service
     networks:
-      - entre2ages
+      - garderie24h
     links:
       - users
     environment:
@@ -129,22 +182,78 @@ services:
     volumes:
       - ./Certificates:/app/Infrastructure/Certificate/
 
-  consul:
-    image: consul
+  # ─── Nouveaux microservices ─────────────────────────────────────────────────
+  children-service:
+    build:
+      dockerfile: ChildMicroservice.API/Dockerfile
+      context: ./ChildMicroservice
+    depends_on:
+      - children
+      - consul
+    restart: always
+    container_name: children-service
     networks:
-      - entre2ages
-    container_name: consul
+      - garderie24h
+    links:
+      - children
+    environment:
+      - Kestrel__Certificates__Default__Password=xsdRyXGjjhEEUKQYNQQQ
+      - Kestrel__Certificates__Default__Path=/app/Infrastructure/Certificate/microservices.pfx
+      - CHILDREN_CONNECTION_STRING=Server=children;Username=postgres;Password=changeme;Database=garderie24h;Port=5432
+    volumes:
+      - ./Certificates:/app/Infrastructure/Certificate/
 
+  caregivers-service:
+    build:
+      dockerfile: CaregiverMicroservice.API/Dockerfile
+      context: ./CaregiverMicroservice
+    depends_on:
+      - caregivers
+      - consul
+    restart: always
+    container_name: caregivers-service
+    networks:
+      - garderie24h
+    links:
+      - caregivers
+    environment:
+      - Kestrel__Certificates__Default__Password=xsdRyXGjjhEEUKQYNQQQ
+      - Kestrel__Certificates__Default__Path=/app/Infrastructure/Certificate/microservices.pfx
+      - CAREGIVERS_CONNECTION_STRING=Server=caregivers;Username=postgres;Password=changeme;Database=garderie24h;Port=5432
+    volumes:
+      - ./Certificates:/app/Infrastructure/Certificate/
+
+  bookings-service:
+    build:
+      dockerfile: BookingMicroservice.API/Dockerfile
+      context: ./BookingMicroservice
+    depends_on:
+      - bookings
+      - consul
+    restart: always
+    container_name: bookings-service
+    networks:
+      - garderie24h
+    links:
+      - bookings
+    environment:
+      - Kestrel__Certificates__Default__Password=xsdRyXGjjhEEUKQYNQQQ
+      - Kestrel__Certificates__Default__Path=/app/Infrastructure/Certificate/microservices.pfx
+      - BOOKINGS_CONNECTION_STRING=Server=bookings;Username=postgres;Password=changeme;Database=garderie24h;Port=5432
+    volumes:
+      - ./Certificates:/app/Infrastructure/Certificate/
+
+  # ─── Gateway & Frontend ─────────────────────────────────────────────────────
   gateway:
     build:
       dockerfile: Gateway/Dockerfile
       context: ./Gateway
     depends_on:
-      - events
+      - consul
     restart: always
     container_name: gateway
     networks:
-      - entre2ages
+      - garderie24h
     links:
       - users
     environment:
@@ -152,22 +261,28 @@ services:
       - Kestrel__Certificates__Default__Path=/app/Infrastructure/Certificate/microservices.pfx
     volumes:
       - ./Certificates:/app/Infrastructure/Certificate/
-  
+
   web:
     build:
       dockerfile: BlazorEntre2Ages/Dockerfile
       context: ./BlazorEntre2Ages
     container_name: web
     networks:
-      - entre2ages
+      - garderie24h
     links:
       - users-service
       - medias-service
       - events-service
+      - children-service
+      - caregivers-service
+      - bookings-service
     depends_on:
       - medias-service
       - users-service
       - events-service
+      - children-service
+      - caregivers-service
+      - bookings-service
       - rabbitmq
     environment:
       - Kestrel__Certificates__Default__Password=xsdRyXGjjhEEUKQYNQQQ
@@ -177,4 +292,4 @@ services:
     restart: always
 
 networks:
-  entre2ages:
+  garderie24h:

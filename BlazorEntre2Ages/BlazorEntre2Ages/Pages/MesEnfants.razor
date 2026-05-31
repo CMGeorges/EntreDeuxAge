@@ -1,0 +1,175 @@
+@page "/mes-enfants"
+@using BlazorEntre2Ages.Models
+@using System.Security.Claims
+@inject HttpClient Http
+@inject ILocalStorageService LocalStorageService
+
+<h3>Mes enfants</h3>
+
+<button class="btn btn-primary mb-3" @onclick="() => _afficherFormulaire = !_afficherFormulaire">
+    @(_afficherFormulaire ? "Annuler" : "+ Ajouter un enfant")
+</button>
+
+@if (_afficherFormulaire)
+{
+    <div class="card mb-4">
+        <div class="card-body">
+            <h5 class="card-title">@(_enfantEdite == null ? "Nouvel enfant" : "Modifier le profil")</h5>
+            <EditForm Model="_enfantForm" OnValidSubmit="SauvegarderEnfant">
+                <div class="row">
+                    <div class="col-md-6 mb-2">
+                        <label>Prénom</label>
+                        <InputText class="form-control" @bind-Value="_enfantForm.FirstName" />
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <label>Nom</label>
+                        <InputText class="form-control" @bind-Value="_enfantForm.LastName" />
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <label>Date de naissance</label>
+                        <InputDate class="form-control" @bind-Value="_enfantForm.DateOfBirth" />
+                    </div>
+                    <div class="col-md-8 mb-2">
+                        <label>Allergies</label>
+                        <InputText class="form-control" @bind-Value="_enfantForm.Allergies" placeholder="ex: arachides, gluten" />
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <label>Besoins spéciaux</label>
+                        <InputTextArea class="form-control" @bind-Value="_enfantForm.SpecialNeeds" rows="2" />
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <label>Notes médicales</label>
+                        <InputTextArea class="form-control" @bind-Value="_enfantForm.MedicalNotes" rows="2" />
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <label>Contact d'urgence (nom)</label>
+                        <InputText class="form-control" @bind-Value="_enfantForm.EmergencyContactName" />
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <label>Contact d'urgence (téléphone)</label>
+                        <InputText class="form-control" @bind-Value="_enfantForm.EmergencyContactPhone" />
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <label>Médecin (nom)</label>
+                        <InputText class="form-control" @bind-Value="_enfantForm.DoctorName" />
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <label>Médecin (téléphone)</label>
+                        <InputText class="form-control" @bind-Value="_enfantForm.DoctorPhone" />
+                    </div>
+                    <div class="col-md-6 mb-2">
+                        <label>No. carte d'assurance maladie</label>
+                        <InputText class="form-control" @bind-Value="_enfantForm.HealthCardNumber" />
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success mt-2">Sauvegarder</button>
+            </EditForm>
+        </div>
+    </div>
+}
+
+@if (_chargement)
+{
+    <p>Chargement...</p>
+}
+else if (_enfants == null || _enfants.Count == 0)
+{
+    <div class="alert alert-info">Aucun enfant enregistré. Ajoutez un profil pour commencer.</div>
+}
+else
+{
+    <div class="row">
+        @foreach (var e in _enfants)
+        {
+            <div class="col-md-4 mb-3">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title">@e.FirstName @e.LastName</h5>
+                        <p class="text-muted small">@e.AgeDisplay</p>
+                        @if (!string.IsNullOrEmpty(e.Allergies))
+                        {
+                            <p class="small"><strong>Allergies:</strong> @e.Allergies</p>
+                        }
+                        @if (!string.IsNullOrEmpty(e.SpecialNeeds))
+                        {
+                            <p class="small"><strong>Besoins spéciaux:</strong> @e.SpecialNeeds</p>
+                        }
+                        <p class="small"><strong>Urgence:</strong> @e.EmergencyContactName — @e.EmergencyContactPhone</p>
+                    </div>
+                    <div class="card-footer d-flex justify-content-between">
+                        <button class="btn btn-outline-primary btn-sm" @onclick="() => ModifierEnfant(e)">Modifier</button>
+                        <button class="btn btn-outline-danger btn-sm" @onclick="() => SupprimerEnfant(e.Id)">Supprimer</button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationStateTask { get; set; }
+
+    private List<Child> _enfants = new();
+    private bool _chargement = true;
+    private bool _afficherFormulaire = false;
+    private Child _enfantForm = new();
+    private Child _enfantEdite;
+    private Guid _parentId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthenticationStateTask).User;
+        if (Guid.TryParse(user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value, out var id))
+            _parentId = id;
+
+        await ChargerEnfants();
+    }
+
+    private async Task ChargerEnfants()
+    {
+        _chargement = true;
+        try
+        {
+            _enfants = await Http.GetFromJsonAsync<List<Child>>($"api/Children/parent/{_parentId}") ?? new();
+        }
+        catch { _enfants = new(); }
+        _chargement = false;
+    }
+
+    private void ModifierEnfant(Child e)
+    {
+        _enfantEdite = e;
+        _enfantForm = new Child
+        {
+            FirstName = e.FirstName, LastName = e.LastName, DateOfBirth = e.DateOfBirth,
+            Allergies = e.Allergies, SpecialNeeds = e.SpecialNeeds, MedicalNotes = e.MedicalNotes,
+            EmergencyContactName = e.EmergencyContactName, EmergencyContactPhone = e.EmergencyContactPhone,
+            DoctorName = e.DoctorName, DoctorPhone = e.DoctorPhone, HealthCardNumber = e.HealthCardNumber
+        };
+        _afficherFormulaire = true;
+    }
+
+    private async Task SauvegarderEnfant()
+    {
+        _enfantForm.ParentId = _parentId;
+        if (_enfantEdite == null)
+        {
+            await Http.PostAsJsonAsync("api/Children", _enfantForm);
+        }
+        else
+        {
+            _enfantForm.Id = _enfantEdite.Id;
+            await Http.PutAsJsonAsync($"api/Children/{_enfantEdite.Id}", _enfantForm);
+            _enfantEdite = null;
+        }
+        _enfantForm = new Child();
+        _afficherFormulaire = false;
+        await ChargerEnfants();
+    }
+
+    private async Task SupprimerEnfant(Guid id)
+    {
+        await Http.DeleteAsync($"api/Children/{id}");
+        await ChargerEnfants();
+    }
+}

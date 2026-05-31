@@ -1,8 +1,8 @@
-name: .NET
+name: Garderie 24h — CI
 
 on:
   push:
-    branches: [ "master" ]
+    branches: [ "master", "claude/24hr-daycare-app-71lmn" ]
   pull_request:
     branches: [ "master" ]
 
@@ -15,11 +15,11 @@ jobs:
       uses: actions/setup-dotnet@v3
       with:
         dotnet-version: '8.0.x'
-    - name: Restore, Build and Test
+    - name: Restore, Build and Test all microservices
       shell: bash
       run: |
         set -e
-        for sln in $(ls -d */*.sln); do
+        for sln in $(find . -name "*.sln" | grep -v "\.vs"); do
           echo "Processing $sln"
           dotnet restore "$sln"
           dotnet build "$sln" --no-restore

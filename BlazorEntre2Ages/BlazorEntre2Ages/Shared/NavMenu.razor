@@ -1,5 +1,11 @@
-﻿<div class="top-row pl-4 navbar navbar-dark">
-    <a class="navbar-brand" href=""><img id="logo" style="width: 30px; padding: 4px" src="img/logo.svg"/>Entre2Ages</a>
+@using BlazorEntre2Ages.Models
+@using System.Security.Claims
+@inject ILocalStorageService LocalStorageService
+
+<div class="top-row pl-4 navbar navbar-dark">
+    <a class="navbar-brand" href="">
+        <span style="font-size:1.3rem; font-weight:bold;">Garderie 24h</span>
+    </a>
     <button class="navbar-toggler" @onclick="ToggleNavMenu">
         <span class="navbar-toggler-icon"></span>
     </button>
@@ -8,23 +14,38 @@
 <div class="@NavMenuCssClass" @onclick="ToggleNavMenu">
     <ul class="nav flex-column">
         <li class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="oi oi-home" aria-hidden="true"></span> Home
+            <NavLink class="nav-link" href="index" Match="NavLinkMatch.All">
+                <span class="oi oi-home" aria-hidden="true"></span> Tableau de bord
+            </NavLink>
+        </li>
+        <li class="nav-item px-3">
+            <NavLink class="nav-link" href="trouver-gardien">
+                <span class="oi oi-people" aria-hidden="true"></span> Trouver un gardien
+            </NavLink>
+        </li>
+        <li class="nav-item px-3">
+            <NavLink class="nav-link" href="mes-enfants">
+                <span class="oi oi-heart" aria-hidden="true"></span> Mes enfants
+            </NavLink>
+        </li>
+        <li class="nav-item px-3">
+            <NavLink class="nav-link" href="mes-reservations">
+                <span class="oi oi-calendar" aria-hidden="true"></span> Mes réservations
+            </NavLink>
+        </li>
+        <li class="nav-item px-3">
+            <NavLink class="nav-link" href="mon-profil-gardien">
+                <span class="oi oi-badge" aria-hidden="true"></span> Mon profil gardien
             </NavLink>
         </li>
         <li class="nav-item px-3">
             <NavLink class="nav-link" href="chatroom">
-                <span class="oi oi-chat" aria-hidden="true"></span> ChatRoom
+                <span class="oi oi-chat" aria-hidden="true"></span> Messages
             </NavLink>
         </li>
         <li class="nav-item px-3">
-            <NavLink class="nav-link" href="calendar">
-                <span class="oi oi-calendar" aria-hidden="true"></span> Calendrier
-            </NavLink>
-        </li>
-        <li class="nav-item px-3">
-            <NavLink class="nav-link" href="coindesenfants">
-                <span class="oi oi-puzzle-piece" aria-hidden="true"></span> Le Coin des Enfants
+            <NavLink class="nav-link" href="admin-verification">
+                <span class="oi oi-shield" aria-hidden="true"></span> Vérifications (Admin)
             </NavLink>
         </li>
     </ul>
@@ -32,11 +53,6 @@
 
 @code {
     private bool collapseNavMenu = true;
-
     private string NavMenuCssClass => collapseNavMenu ? "collapse" : null;
-
-    private void ToggleNavMenu()
-    {
-        collapseNavMenu = !collapseNavMenu;
-    }
+    private void ToggleNavMenu() => collapseNavMenu = !collapseNavMenu;
 }

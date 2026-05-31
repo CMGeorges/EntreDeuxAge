@@ -1,4 +1,4 @@
-﻿@page "/signup"
+@page "/signup"
 @using BlazorEntre2Ages.Models
 @using BlazorEntre2Ages.Services
 @using BlazorEntre2Ages.Authentication
@@ -7,65 +7,95 @@
 @inject ILocalStorageService LocalStorageService
 @inject IUserService UserService
 
-    <EditForm Model="@_user" OnValidSubmit="@RegisterUser">
-        <div>
-            <br /><br /><br /><br /><br />
-        </div>
-        <div>
-            <h3 style="font-weight:bold; color:purple">Entre2Ages Register</h3>
-        </div>
-        <div>
-            <br />
-        </div>
-        <div class="col-12 row">
-            <input class="form-control col-12" @bind="_user.Email" placeholder="email address" />
-        </div>
-        <br />
-        <div class="col-12 row">
-            <input type="password" class="form-control col-12" @bind="_user.Password" placeholder="password" />
-        </div>
-        <br />
-        <div class="col-12 row">
-            <input type="password" class="form-control col-12" @bind="_user.ConfirmPassword" placeholder="confirm password" />
-        </div>
-        <br />
-        <div class="col-12 row">
-            <span class="col-12"></span>
-            <input type="submit" class="form-control col-6 btn btn-primary" value="Sign up" />
-            <a href="/" class="col-6">Already an user?</a>
-        </div>
-        <br />
-        <div class="col-12 row" style="text-align:left; font-weight:bold">
-            <span class="col-12">@LoginMesssage</span>
-        </div>
-    </EditForm>
+<div class="row justify-content-center mt-4">
+    <div class="col-md-6">
+        <h3 style="font-weight:bold; color:#2c5f8a">Créer un compte — Garderie 24h</h3>
+        <p class="text-muted">Rejoignez la plateforme de garde d'enfants sécurisée du Québec.</p>
+        <EditForm Model="@_user" OnValidSubmit="@RegisterUser">
+            <div class="mb-2">
+                <label>Nom complet</label>
+                <input class="form-control" @bind="_user.Name" placeholder="Prénom Nom" />
+            </div>
+            <div class="mb-2">
+                <label>Adresse courriel</label>
+                <input class="form-control" @bind="_user.Email" placeholder="votre@courriel.com" />
+            </div>
+            <div class="mb-2">
+                <label>Téléphone</label>
+                <input class="form-control" @bind="_user.Phone" placeholder="514-555-0000" />
+            </div>
+            <div class="mb-2">
+                <label>Ville</label>
+                <input class="form-control" @bind="_user.City" placeholder="ex: Montréal" />
+            </div>
+            <div class="mb-2">
+                <label>Mot de passe</label>
+                <input type="password" class="form-control" @bind="_user.Password" />
+            </div>
+            <div class="mb-3">
+                <label>Confirmer le mot de passe</label>
+                <input type="password" class="form-control" @bind="_user.ConfirmPassword" />
+            </div>
+            <div class="mb-3">
+                <label><strong>Je m'inscris en tant que :</strong></label>
+                <div>
+                    <label class="mr-3">
+                        <input type="radio" name="role" value="@UserRole.Parent"
+                               @onchange="() => _user.Role = UserRole.Parent"
+                               checked="@(_user.Role == UserRole.Parent)" />
+                        Parent — je cherche un gardien pour mes enfants
+                    </label>
+                </div>
+                <div>
+                    <label>
+                        <input type="radio" name="role" value="@UserRole.Caregiver"
+                               @onchange="() => _user.Role = UserRole.Caregiver"
+                               checked="@(_user.Role == UserRole.Caregiver)" />
+                        Gardien/ne — j'offre des services de garde
+                    </label>
+                </div>
+            </div>
+            @if (_user.Role == UserRole.Caregiver)
+            {
+                <div class="alert alert-info small">
+                    En tant que gardien/ne, votre profil devra être vérifié par un administrateur avant d'être visible.
+                    Vous devrez soumettre une vérification d'antécédents judiciaires valide.
+                </div>
+            }
+            <div class="d-flex align-items-center">
+                <input type="submit" class="btn btn-primary mr-3" value="S'inscrire" />
+                <a href="/">Déjà membre? Se connecter</a>
+            </div>
+            @if (LoginMesssage != null)
+            {
+                <div class="alert alert-danger mt-2">@LoginMesssage</div>
+            }
+        </EditForm>
+    </div>
+</div>
 
 @code {
-
-    private User _user;
+    private User _user = new User { Role = UserRole.Parent };
     public string LoginMesssage { get; set; }
-
-    protected override Task OnInitializedAsync()
-    {
-        _user = new User();
-        return base.OnInitializedAsync();
-    }
 
     private async Task<bool> RegisterUser()
     {
-        var returnedUser = await UserService.RegisterUserAsync(_user);
+        if (_user.Password != _user.ConfirmPassword)
+        {
+            LoginMesssage = "Les mots de passe ne correspondent pas.";
+            return false;
+        }
 
+        var returnedUser = await UserService.RegisterUserAsync(_user);
         if (returnedUser.Email != null)
         {
-            await ((CustomAuthenticationStateProvider) AuthenticationStateProvider).MarkUserAsAuthenticated(returnedUser);
-            NavigationManager.NavigateTo("/");
+            await ((CustomAuthenticationStateProvider)AuthenticationStateProvider).MarkUserAsAuthenticated(returnedUser);
+            NavigationManager.NavigateTo("/index");
         }
         else
         {
-            LoginMesssage = "Invalid username or password";
+            LoginMesssage = "Erreur lors de la création du compte. Veuillez réessayer.";
         }
-
-        return await Task.FromResult(true);
+        return true;
     }
-
 }

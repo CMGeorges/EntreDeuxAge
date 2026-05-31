@@ -128,6 +128,10 @@ namespace UserMicroservice.API.Controllers
             user.City = update.City;
             user.ZipCode = update.ZipCode;
             user.Email = update.Email;
+            user.Role = update.Role;
+            user.DateOfBirth = update.DateOfBirth;
+            user.ProfilePhotoUrl = update.ProfilePhotoUrl;
+            user.IsVerified = update.IsVerified;
 
             try
             {
@@ -168,7 +172,10 @@ namespace UserMicroservice.API.Controllers
                 Address = postUser.Address,
                 City = postUser.City,
                 ZipCode = postUser.ZipCode,
-                Email = postUser.Email
+                Email = postUser.Email,
+                Role = postUser.Role,
+                DateOfBirth = postUser.DateOfBirth,
+                ProfilePhotoUrl = postUser.ProfilePhotoUrl
             };
             var context = _contextFactory.CreateDbContext();
             await context.Users.AddAsync(user);

@@ -1,0 +1,121 @@
+@page "/mes-reservations"
+@using BlazorEntre2Ages.Models
+@using System.Security.Claims
+@inject HttpClient Http
+
+<h3>Mes réservations</h3>
+
+<ul class="nav nav-tabs mb-3">
+    <li class="nav-item">
+        <button class="nav-link @(_onglet == "aVenir" ? "active" : "")" @onclick='() => _onglet = "aVenir"'>À venir</button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link @(_onglet == "enCours" ? "active" : "")" @onclick='() => _onglet = "enCours"'>En cours</button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link @(_onglet == "terminees" ? "active" : "")" @onclick='() => _onglet = "terminees"'>Terminées</button>
+    </li>
+</ul>
+
+@if (_chargement)
+{
+    <p>Chargement...</p>
+}
+else
+{
+    var reservations = _reservations.Where(r => _onglet switch
+    {
+        "aVenir" => r.Status == BookingStatus.Pending || r.Status == BookingStatus.Confirmed,
+        "enCours" => r.Status == BookingStatus.InProgress,
+        "terminees" => r.Status == BookingStatus.Completed || r.Status == BookingStatus.Cancelled,
+        _ => false
+    }).OrderBy(r => r.StartTime).ToList();
+
+    if (!reservations.Any())
+    {
+        <div class="alert alert-info">Aucune réservation dans cette catégorie.</div>
+    }
+    else
+    {
+        @foreach (var r in reservations)
+        {
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <h5>@r.ServiceTypeLabel</h5>
+                        <span class="badge @(BadgeClass(r.Status))">@r.StatusLabel</span>
+                    </div>
+                    <div class="row small">
+                        <div class="col-md-4">
+                            <strong>Début:</strong> @r.StartTime.ToString("ddd d MMM yyyy, HH:mm")
+                        </div>
+                        <div class="col-md-4">
+                            <strong>Fin:</strong> @r.EndTime.ToString("ddd d MMM yyyy, HH:mm")
+                        </div>
+                        <div class="col-md-4">
+                            <strong>Montant:</strong> @r.TotalAmount.ToString("C")
+                            @if (r.IsEmergencyBooking) { <span class="badge badge-warning ml-1">Urgence</span> }
+                        </div>
+                    </div>
+                    @if (!string.IsNullOrEmpty(r.PickupAddress))
+                    {
+                        <p class="small mt-1"><strong>Adresse:</strong> @r.PickupAddress</p>
+                    }
+                    @if (!string.IsNullOrEmpty(r.ParentNotes))
+                    {
+                        <p class="small"><strong>Notes:</strong> @r.ParentNotes</p>
+                    }
+                    @if (r.Status == BookingStatus.Pending || r.Status == BookingStatus.Confirmed)
+                    {
+                        <button class="btn btn-outline-danger btn-sm mt-2" @onclick="() => AnnulerReservation(r.Id)">
+                            Annuler
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+    }
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationStateTask { get; set; }
+
+    private List<Booking> _reservations = new();
+    private bool _chargement = true;
+    private string _onglet = "aVenir";
+    private Guid _parentId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthenticationStateTask).User;
+        if (Guid.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id))
+            _parentId = id;
+        await ChargerReservations();
+    }
+
+    private async Task ChargerReservations()
+    {
+        _chargement = true;
+        try
+        {
+            _reservations = await Http.GetFromJsonAsync<List<Booking>>($"api/Bookings/parent/{_parentId}") ?? new();
+        }
+        catch { _reservations = new(); }
+        _chargement = false;
+    }
+
+    private async Task AnnulerReservation(Guid id)
+    {
+        await Http.PutAsJsonAsync($"api/Bookings/{id}/status", BookingStatus.Cancelled);
+        await ChargerReservations();
+    }
+
+    private static string BadgeClass(BookingStatus s) => s switch
+    {
+        BookingStatus.Confirmed => "badge-success",
+        BookingStatus.InProgress => "badge-primary",
+        BookingStatus.Completed => "badge-secondary",
+        BookingStatus.Cancelled => "badge-danger",
+        _ => "badge-warning"
+    };
+}

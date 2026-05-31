@@ -11,7 +11,7 @@ namespace UserMicroservice.Domain.Models
         {
             RefreshTokens = new HashSet<RefreshToken>();
         }
-        
+
         [Key]
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public Guid Id { get; set; }
@@ -26,6 +26,11 @@ namespace UserMicroservice.Domain.Models
         public string Phone { get; set; }
         [Phone]
         public string Phone2 { get; set; }
+        public UserRole Role { get; set; } = UserRole.Parent;
+        public DateTime? DateOfBirth { get; set; }
+        public string ProfilePhotoUrl { get; set; }
+        public bool IsVerified { get; set; } = false;
+        public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public virtual ICollection<RefreshToken> RefreshTokens { get; set; }
     }
 }

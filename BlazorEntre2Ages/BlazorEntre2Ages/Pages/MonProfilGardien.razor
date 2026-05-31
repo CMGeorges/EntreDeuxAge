@@ -1,0 +1,187 @@
+@page "/mon-profil-gardien"
+@using BlazorEntre2Ages.Models
+@using System.Security.Claims
+@inject HttpClient Http
+
+<h3>Mon profil gardien/ne</h3>
+
+@if (_chargement)
+{
+    <p>Chargement...</p>
+}
+else
+{
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card mb-3">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between mb-3">
+                        <h5>Statut de vérification</h5>
+                        <span class="badge @(BadgeClass(_profil?.BackgroundCheckStatus))">
+                            @(_profil?.StatusBadge ?? "Aucun profil")
+                        </span>
+                    </div>
+                    @if (_profil?.BackgroundCheckStatus != VerificationStatus.Approved)
+                    {
+                        <div class="alert alert-warning small">
+                            Votre profil doit être vérifié par un administrateur avant que vous puissiez accepter des gardes.
+                            Assurez-vous d'avoir soumis votre vérification d'antécédents judiciaires et vos certifications.
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <h5>Informations du profil</h5>
+                    <EditForm Model="_form" OnValidSubmit="Sauvegarder">
+                        <div class="row">
+                            <div class="col-md-6 mb-2">
+                                <label>Taux horaire ($/h)</label>
+                                <InputNumber class="form-control" @bind-Value="_form.HourlyRate" />
+                            </div>
+                            <div class="col-md-6 mb-2">
+                                <label>Langues parlées</label>
+                                <InputText class="form-control" @bind-Value="_form.Languages" placeholder="ex: Français, Anglais" />
+                            </div>
+                            <div class="col-12 mb-2">
+                                <label>Biographie</label>
+                                <InputTextArea class="form-control" @bind-Value="_form.Bio" rows="3"
+                                    placeholder="Décrivez votre expérience, votre approche avec les enfants..." />
+                            </div>
+                            <div class="col-12 mb-2">
+                                <label>Zone de couverture (villes/codes postaux)</label>
+                                <InputText class="form-control" @bind-Value="_form.CoverageArea"
+                                    placeholder="ex: Montréal, Laval, H2X, H3B" />
+                            </div>
+                        </div>
+
+                        <h6 class="mt-3">Services offerts</h6>
+                        <div class="row mb-2">
+                            <div class="col-md-4"><label><input type="checkbox" @bind="_offre_domicile" /> Garde à domicile</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" @bind="_offre_transport" /> Transport à la garderie</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" @bind="_offre_pont" /> Garde pont</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" @bind="_offre_nuit" /> Garde de nuit</label></div>
+                            <div class="col-md-4"><label><input type="checkbox" @bind="_offre_journee" /> Journée complète</label></div>
+                        </div>
+
+                        <h6 class="mt-3">Certifications</h6>
+                        <div class="row mb-2">
+                            <div class="col-md-4">
+                                <label><InputCheckbox @bind-Value="_form.RcpCertified" /> RCR certifié</label>
+                            </div>
+                            <div class="col-md-4">
+                                <label><InputCheckbox @bind-Value="_form.FirstAidCertified" /> Premiers soins</label>
+                            </div>
+                            <div class="col-md-4">
+                                <label><InputCheckbox @bind-Value="_form.ChildcareCertified" /> Certif. garde d'enfants</label>
+                            </div>
+                            <div class="col-md-4">
+                                <label><InputCheckbox @bind-Value="_form.HasVehicle" /> J'ai un véhicule</label>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6 mb-2">
+                            <label>Date expiry RCR</label>
+                            <InputDate class="form-control" @bind-Value="_form.RcpExpiryDate" />
+                        </div>
+                        <div class="col-md-6 mb-2">
+                            <label>Date expiry Premiers soins</label>
+                            <InputDate class="form-control" @bind-Value="_form.FirstAidExpiryDate" />
+                        </div>
+
+                        <button type="submit" class="btn btn-primary mt-3">Sauvegarder</button>
+                        @if (_message != null) { <span class="ml-3 text-success">@_message</span> }
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body">
+                    <h6>Documents requis (Québec)</h6>
+                    <ul class="small">
+                        <li>Vérification des antécédents judiciaires (MRCPQ)</li>
+                        <li>Certification RCR valide</li>
+                        <li>Premiers soins pédiatriques</li>
+                        <li>Assurance responsabilité civile</li>
+                        <li>Formation en garde d'enfants (atout)</li>
+                    </ul>
+                    <p class="small text-muted">Soumettez vos documents via l'onglet Messages à l'administrateur.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState> AuthenticationStateTask { get; set; }
+
+    private CaregiverProfile _profil;
+    private CaregiverProfile _form = new();
+    private bool _chargement = true;
+    private string _message;
+    private Guid _userId;
+
+    private bool _offre_domicile, _offre_transport, _offre_pont, _offre_nuit, _offre_journee;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await AuthenticationStateTask).User;
+        if (Guid.TryParse(user.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id))
+            _userId = id;
+        await ChargerProfil();
+    }
+
+    private async Task ChargerProfil()
+    {
+        _chargement = true;
+        try
+        {
+            _profil = await Http.GetFromJsonAsync<CaregiverProfile>($"api/CaregiverProfiles/user/{_userId}");
+            if (_profil != null)
+            {
+                _form = _profil;
+                _offre_domicile = _profil.OfferedServices?.Contains("HomeCare") == true;
+                _offre_transport = _profil.OfferedServices?.Contains("TransportToSchool") == true;
+                _offre_pont = _profil.OfferedServices?.Contains("BridgeCare") == true;
+                _offre_nuit = _profil.OfferedServices?.Contains("NightCare") == true;
+                _offre_journee = _profil.OfferedServices?.Contains("FullDay") == true;
+            }
+        }
+        catch { _profil = null; }
+        _chargement = false;
+    }
+
+    private async Task Sauvegarder()
+    {
+        var services = new System.Collections.Generic.List<string>();
+        if (_offre_domicile) services.Add("HomeCare");
+        if (_offre_transport) services.Add("TransportToSchool");
+        if (_offre_pont) services.Add("BridgeCare");
+        if (_offre_nuit) services.Add("NightCare");
+        if (_offre_journee) services.Add("FullDay");
+        _form.OfferedServices = string.Join(",", services);
+        _form.UserId = _userId;
+
+        if (_profil == null)
+        {
+            await Http.PostAsJsonAsync("api/CaregiverProfiles", _form);
+        }
+        else
+        {
+            await Http.PutAsJsonAsync($"api/CaregiverProfiles/{_profil.Id}", _form);
+        }
+        _message = "Profil sauvegardé.";
+        await ChargerProfil();
+    }
+
+    private static string BadgeClass(VerificationStatus? s) => s switch
+    {
+        VerificationStatus.Approved => "badge-success",
+        VerificationStatus.InReview => "badge-info",
+        VerificationStatus.Rejected => "badge-danger",
+        _ => "badge-warning"
+    };
+}
