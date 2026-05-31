@@ -7,21 +7,76 @@ on:
     branches: [ "master" ]
 
 jobs:
-  build:
+  build-and-test:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v3
-      with:
-        dotnet-version: '8.0.x'
-    - name: Restore, Build and Test all microservices
-      shell: bash
-      run: |
-        set -e
-        for sln in $(find . -name "*.sln" | grep -v "\.vs"); do
-          echo "Processing $sln"
-          dotnet restore "$sln"
-          dotnet build "$sln" --no-restore
-          dotnet test "$sln" --no-build --verbosity normal
-        done
+      - uses: actions/checkout@v3
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v3
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore all solutions
+        shell: bash
+        run: |
+          set -e
+          for sln in $(find . -name "*.sln" | grep -v "\.vs" | sort); do
+            echo "Restoring $sln"
+            dotnet restore "$sln"
+          done
+
+      - name: Build all solutions
+        shell: bash
+        run: |
+          set -e
+          for sln in $(find . -name "*.sln" | grep -v "\.vs" | sort); do
+            echo "Building $sln"
+            dotnet build "$sln" --no-restore -c Release
+          done
+
+      - name: Run tests with coverage
+        shell: bash
+        run: |
+          set -e
+          for sln in $(find . -name "*.sln" | grep -v "\.vs" | sort); do
+            echo "Testing $sln"
+            dotnet test "$sln" \
+              --no-build \
+              --configuration Release \
+              --verbosity normal \
+              --collect:"XPlat Code Coverage" \
+              --results-directory ./TestResults \
+              -- DataCollectionRunSettings.DataCollectors.DataCollector.Configuration.Format=cobertura
+          done
+
+      - name: Upload coverage reports
+        uses: actions/upload-artifact@v3
+        if: always()
+        with:
+          name: coverage-reports
+          path: ./TestResults/**/coverage.cobertura.xml
+
+      - name: Check coverage threshold (80%)
+        shell: bash
+        run: |
+          TOTAL_LINES=0
+          COVERED_LINES=0
+          for f in $(find ./TestResults -name "coverage.cobertura.xml" 2>/dev/null); do
+            lines=$(grep -oP 'lines-covered="\K[0-9]+' "$f" | head -1 || echo 0)
+            valid=$(grep -oP 'lines-valid="\K[0-9]+' "$f" | head -1 || echo 0)
+            COVERED_LINES=$((COVERED_LINES + lines))
+            TOTAL_LINES=$((TOTAL_LINES + valid))
+          done
+          if [ "$TOTAL_LINES" -gt 0 ]; then
+            PERCENT=$((COVERED_LINES * 100 / TOTAL_LINES))
+            echo "Code coverage: ${PERCENT}% (${COVERED_LINES}/${TOTAL_LINES} lines)"
+            if [ "$PERCENT" -lt 80 ]; then
+              echo "ERROR: Coverage ${PERCENT}% is below the required 80% threshold."
+              exit 1
+            else
+              echo "Coverage OK: ${PERCENT}% >= 80%"
+            fi
+          else
+            echo "No coverage data found — skipping threshold check."
+          fi
